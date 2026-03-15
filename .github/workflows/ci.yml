@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: cargo test
+
+  release:
+    name: Build & Release
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Prepare artifact
+        run: |
+          mkdir -p staging
+          cp target/release/fixurl staging/fixUrl
+          chmod +x staging/fixUrl
+          tar -czf fixurl-linux-x86_64.tar.gz -C staging fixUrl
+
+      - name: Update latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest Build
+          body: |
+            Rolling release — always built from the latest `main` commit.
+
+            **Commit:** ${{ github.sha }}
+          make_latest: true
+          files: fixurl-linux-x86_64.tar.gz
